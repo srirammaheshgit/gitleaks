@@ -51,7 +51,7 @@ stages:
         versionSpec: '3.12'
 
     - script: |
-        pip install -r app/requirements.txt
+        pip install --no-index --find-links=./wheels -r app/requirements.txt
         python -m py_compile app/app.py app/config.py
       displayName: 'Install dependencies and compile'
 
@@ -60,6 +60,11 @@ stages:
       inputs:
         targetPath: 'app'
         artifact: 'app'
+    - task: PublishPipeineArtifact@1
+      displayName: 'Publish wheels'
+      inputs:
+        targetPath: 'wheels'
+        artifact: 'wheels'
 - stage: Deploy
   displayName: 'Stage 3 - Deploy with Key Vault secrets'
   dependsOn: Build
@@ -67,7 +72,10 @@ stages:
   - job: Deploy
     steps:
     - checkout: none
-
+    - task: DownloadPipelineArtifact@2
+      inputs:
+        artifact: 'wheels'
+        path: '$(Pipeline.Workspace)/wheels'
     - download: current
       artifact: app
 
@@ -83,9 +91,12 @@ stages:
         SecretsFilter: '*'
 
     - script: |
+        set -e
         cd $(Pipeline.Workspace)/app
-        pip install -r requirements.txt
+        pip install --no-index --find-links=$(Pipeline.Workspace)/wheels -r requirements.txt
         python app.py &
+        APP_PID=$!
+        trap "kill $APP_PID 2>/dev/null || true" EXIT
         sleep 5
         curl -sf http://127.0.0.1:5000/health
       displayName: 'Start app and check health'
