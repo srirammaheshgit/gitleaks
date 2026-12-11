@@ -6,8 +6,8 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  azureServiceConnection: 'manual azure service connection'    # your service connection name
-  keyVaultName: 'keyvaultjulygitleaks'         # your Key Vault name
+  azureServiceConnection: 'Devops'    # your service connection name
+  keyVaultName: 'gitleaks'         # your Key Vault name
 
 stages:
 - stage: SecretScan
