@@ -84,8 +84,7 @@ stages:
     - script: |
         set -e
         cd $(Pipeline.Workspace)/app
-        pip install --no-index -r requirements.txt || true
-        python app.py &
+        /usr/bin/python3 app.py &
         APP_PID=$!
         trap "kill $APP_PID 2>/dev/null || true" EXIT
         sleep 5
