@@ -6,7 +6,7 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  azureServiceConnection: 'Devops'    # your service connection name
+  azureServiceConnection: 'cloud sc'    # your service connection name
   keyVaultName: 'gitleaks'         # your Key Vault name
 
 stages:
