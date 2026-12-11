@@ -60,7 +60,7 @@ stages:
       inputs:
         targetPath: 'app'
         artifact: 'app'
-    - task: PublishPipeineArtifact@1
+    - task: PublishPipelineArtifact@1
       displayName: 'Publish wheels'
       inputs:
         targetPath: 'wheels'
