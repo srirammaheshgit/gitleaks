@@ -60,11 +60,6 @@ stages:
       inputs:
         targetPath: 'app'
         artifact: 'app'
-    - task: PublishPipelineArtifact@1
-      displayName: 'Publish wheels'
-      inputs:
-        targetPath: 'wheels'
-        artifact: 'wheels'
 - stage: Deploy
   displayName: 'Stage 3 - Deploy with Key Vault secrets'
   dependsOn: Build
