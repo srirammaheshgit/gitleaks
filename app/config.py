@@ -1,28 +1,56 @@
-# =====================================================================
-#  WARNING: INTENTIONALLY INSECURE FILE - FOR SECRET-SCANNING TRAINING
-#  Every credential below is FAKE and was generated for the demo.
-#  Do NOT copy this pattern into real code.
-# =====================================================================
+"""
+Secure configuration loader - replaces app/config.py during remediation.
 
-# --- Database --------------------------------------------------------
-DB_HOST = "inventory-db.internal"
-DB_USER = "inventory_admin"
-DB_PASSWORD = "Pr0d#Inv3ntory!2026"
-DATABASE_URL = "postgresql://inventory_admin:Pr0d#Inv3ntory!2026@inventory-db.internal:5432/inventory"
+Resolution order for every setting:
+  1. Environment variable (injected by the Azure Pipeline from Key Vault)
+  2. Azure Key Vault, read at runtime with DefaultAzureCredential
+     (managed identity on Azure, `az login` on a workstation)
 
-# --- AWS (used for S3 image uploads) --------------------------------
-AWS_ACCESS_KEY_ID = "AKIAQ3EGRT7KZ4WN2XPL"
-AWS_SECRET_ACCESS_KEY = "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"
+No secret value is stored in source control.
+"""
+import os
 
-# --- Payments ---------------------------------------------------------
-STRIPE_API_KEY = "sk_live_51Hq8ZxL2kT9mR4vN7pW3yB6cD1fG"
+# Environment variable name  ->  Key Vault secret name
+_SECRETS = {
+    "DB_PASSWORD": "db-password",
+    "AWS_ACCESS_KEY_ID": "aws-access-key-id",
+    "AWS_SECRET_ACCESS_KEY": "aws-secret-access-key",
+    "STRIPE_API_KEY": "stripe-api-key",
+    "GITHUB_TOKEN": "github-token",
+    "SLACK_WEBHOOK_URL": "slack-webhook-url",
+    "JWT_SIGNING_KEY": "jwt-signing-key",
+}
 
-# --- Source control automation ---------------------------------------
-GITHUB_TOKEN = "ghp_R8kL2mNq4TzX7vB1cY9wE3sD6fG0hJ5aP2uQ"
+DB_HOST = os.getenv("DB_HOST", "inventory-db.internal")
+DB_USER = os.getenv("DB_USER", "inventory_admin")
 
-# --- Alerts -----------------------------------------------------------
-SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/T01ABCDEF12/B02GHIJKL34/xYz9AbCdEfGhIjKlMnOpQrSt"
+_vault_client = None
 
-# --- Auth -------------------------------------------------------------
-JWT_SIGNING_KEY = "f3a9c1e7b5d2084f6a1c3e5b7d9f0a2c4e6b8d1f3a5c7e9b"
-ADMIN_SERVICE_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJzdXBlcnVzZXIifQ.3kQ9xVt2Lm8PzR5wN1cY7bH4jF6dS0aG"
+
+def _vault():
+    global _vault_client
+    if _vault_client is None:
+        vault_url = os.getenv("KEY_VAULT_URL")
+        if not vault_url:
+            return None
+        from azure.identity import DefaultAzureCredential
+        from azure.keyvault.secrets import SecretClient
+
+        _vault_client = SecretClient(vault_url=vault_url, credential=DefaultAzureCredential())
+    return _vault_client
+
+
+def _resolve(env_name, kv_name):
+    value = os.getenv(env_name)
+    if value:
+        return value
+    client = _vault()
+    if client is None:
+        return None
+    return client.get_secret(kv_name).value
+
+
+for _env_name, _kv_name in _SECRETS.items():
+    globals()[_env_name] = _resolve(_env_name, _kv_name)
+
+DATABASE_URL = f"postgresql://{DB_USER}@{DB_HOST}:5432/inventory" if DB_PASSWORD else None  # noqa: F821
